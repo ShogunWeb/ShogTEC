@@ -136,6 +136,11 @@
 	 flex-wrap: wrap;
      }
 
+     .direction-setting-row {
+	 width: 100%;
+	 margin-bottom: 6px;
+     }
+
      .filter-secondary label {
 	 font-size: 13px;
 	 color: #425466;
@@ -246,6 +251,21 @@
      .settings-version-desktop {
 	 text-align: left;
 	 margin-top: 2px;
+     }
+
+     .cache-control-row {
+	 display: flex;
+	 align-items: center;
+	 gap: 8px;
+	 width: 100%;
+     }
+
+     .cache-control-row .settings-version {
+	 flex: 1;
+	 width: auto;
+	 margin: 0;
+	 text-align: left;
+	 min-width: 0;
      }
 
      .mobile-only {
@@ -458,6 +478,10 @@
 	    display: none;
 	 }
 
+	 #filter-container.mobile-collapsed .direction-setting-row {
+	    display: none;
+	 }
+
 	 #side-panel {
 	    width: min(100vw, 400px);
 	    right: calc(-1 * min(100vw, 400px));
@@ -477,21 +501,25 @@
 		<input type="text" id="favoriteLineInput" class="favorites-input" placeholder="Ajouter un favori (ex: 58)" onkeydown="handleFavoriteInputKeydown(event)">
 		<button type="button" class="filter-action" onclick="addFavoriteLineFromInput()" aria-label="Ajouter un favori">★+</button>
 	    </div>
-	    <button type="button" id="mobile-settings-toggle" class="filter-toggle mobile-only" onclick="toggleMobileControls()" aria-expanded="false" aria-controls="filter-secondary">⚙</button>
+	    <button type="button" id="mobile-settings-toggle" class="filter-toggle mobile-only" onclick="toggleMobileControls()" aria-expanded="false" aria-controls="direction-setting-row filter-secondary">⚙</button>
 	</div>
 	<div id="favorites-bar" class="favorites-bar" hidden>
 	    <div id="favorites-list" class="favorites-list"></div>
 	</div>
+	<div id="direction-setting-row" class="filter-row direction-setting-row">
+	    <label for="directionTooltipToggle">
+		<input type="checkbox" id="directionTooltipToggle" onchange="updateDirectionTooltipSetting()">
+		Afficher les directions
+	    </label>
+	</div>
 	<div id="filter-secondary" class="filter-row filter-secondary">
-	    <label for="colorModeSelect">Couleurs</label>
-	    <select id="colorModeSelect" onchange="updateColorMode()">
-		<option value="delay">Retard / avance</option>
-		<option value="speed">Vitesse</option>
-	    </select>
 	    <label for="baseMapSelect">Fond</label>
 	    <select id="baseMapSelect" onchange="updateBaseMap()"></select>
-	    <a class="filter-help" href="#" onclick="showColorLegendInPanel()" title="Aide / Légende">Aide / Légende</a>
-	    <button type="button" id="clear-app-cache-button" class="filter-action" onclick="clearAppCache()" title="Supprimer le cache hors ligne de ShogTEC">Vider le cache</button>
+	    <button type="button" class="filter-action filter-help" onclick="showColorLegendInPanel()" title="Aide / Légende">Aide / Légende</button>
+	    <div class="cache-control-row">
+		<button type="button" id="clear-app-cache-button" class="filter-action" onclick="clearAppCache()" title="Supprimer le cache hors ligne de ShogTEC">Vider le cache</button>
+		<p id="cache-usage-status" class="settings-version" aria-live="polite"></p>
+	    </div>
 	    <p id="settings-version-mobile" class="settings-version mobile-only" aria-live="polite"></p>
 	</div>
 	<p class="filter-stats desktop-only">Bus visibles : <span id="busCount">0</span></p>
@@ -624,13 +652,15 @@
 	}
 
 	function renderAppVersion() {
-	    const versionText = `Version ${APP_VERSION} · ${localCacheUsageText}`;
+	    const versionText = `Version ${APP_VERSION}`;
+	    const cacheUsageNode = document.getElementById("cache-usage-status");
 	    const mobileVersionNode = document.getElementById("settings-version-mobile");
 	    const desktopVersionNode = document.getElementById("settings-version-desktop");
-	    if (mobileVersionNode) {
-		mobileVersionNode.textContent = versionText;
-		mobileVersionNode.title = "Estimation du stockage de ce site dans le navigateur, cache et autres données locales compris";
+	    if (cacheUsageNode) {
+		cacheUsageNode.textContent = localCacheUsageText;
+		cacheUsageNode.title = "Estimation du stockage de ce site dans le navigateur, cache et autres données locales compris";
 	    }
+	    if (mobileVersionNode) mobileVersionNode.textContent = versionText;
 	    if (desktopVersionNode) {
 		desktopVersionNode.textContent = versionText;
 		desktopVersionNode.title = "Estimation du stockage de ce site dans le navigateur, cache et autres données locales compris";
@@ -987,6 +1017,10 @@
 	 }
 
 	 nextState.schemaVersion = schemaVersion > UI_STATE_SCHEMA_VERSION ? UI_STATE_SCHEMA_VERSION : schemaVersion;
+	 delete nextState.colorMode;
+	 if (typeof nextState.showDirectionTooltips !== "boolean") {
+	     nextState.showDirectionTooltips = true;
+	 }
 	 return nextState;
    }
 
@@ -1024,13 +1058,11 @@
    }
 
    function applySavedUiState() {
-	 const colorModeSelect = document.getElementById("colorModeSelect");
+	 const directionTooltipToggle = document.getElementById("directionTooltipToggle");
 	 const filterContainer = document.getElementById("filter-container");
 	 const shouldCollapse = isMobileLayout && appState.mobileControlsExpanded !== true;
 
-	 if (typeof appState.colorMode === "string") {
-	     colorModeSelect.value = appState.colorMode;
-	 }
+	 directionTooltipToggle.checked = appState.showDirectionTooltips !== false;
 	 initializeFavoriteState();
 
 	 filterContainer.classList.toggle("mobile-collapsed", shouldCollapse);
@@ -1286,14 +1318,6 @@
 	     <li><span style="color:orange;">■</span> Retard entre 1 et 5 min</li>
 	     <li><span style="color:red;">■</span> Retard > 5 min</li>
 	 </ul>
-	 <h4>Mode Vitesse</h4>
-	 <ul style="list-style:none; padding-left:0;">
-	     <li><span style="color:grey">■</span> Vitesse non disponible</li>
-	     <li><span style="color:black">■</span> Lent (< 15 km/h)</li>
-	     <li><span style="color:green">■</span> Normal</li>
-	     <li><span style="color:limegreen">■</span> Très rapide (> 90 km/h)</li>
-	 </ul>
-
 	 <h4>Favoris</h4>
 	 <p>Ajoutez une ligne dans le champ en haut de la carte avec son numéro, par exemple "<b>58</b>". Les favoris peuvent ensuite être activés ou désactivés depuis les boutons affichés sous le champ.</p>
 	 
@@ -1540,20 +1564,14 @@
        });
    }
 
-   // Call color function based on coloring mode
+   // Color buses according to their delay or advance
      function getBusColor(delay, speed, stopSequence) {
-	 if (currentColorMode === COLOR_MODES.DELAY) {
-	     return getBusDelayColor(delay,stopSequence);
-	 } else if (currentColorMode === COLOR_MODES.SPEED) {
-	     return getBusSpeedColor(speed);
-	 }
-	 return "gray"; // default value
+	 return getBusDelayColor(delay, stopSequence);
      }
-     
-     function updateColorMode() {
-	 const select = document.getElementById("colorModeSelect");
-	 currentColorMode = select.value;
-	 saveState({ colorMode: currentColorMode });
+
+     function updateDirectionTooltipSetting() {
+	 const checkbox = document.getElementById("directionTooltipToggle");
+	 saveState({ showDirectionTooltips: checkbox.checked });
 	 fetchRealTimeBusData(0);
      }
 
@@ -2267,12 +2285,13 @@
 	   const { activeFavoriteLines } = getSanitizedFavoriteState(appState);
 	   const activeFilterValues = [...new Set(activeFavoriteLines)];
 	   const hasActiveFilter = activeFilterValues.length > 0;
+	   const showDirectionTooltips = appState.showDirectionTooltips !== false;
 	   if (hasActiveFilter) {
 	       activeFilterValues.forEach(value => {
 		   const [busLine, busStop] = value.split('?');
 		   filterLineStops[normalizeLineKey(busLine)] = busStop ? busStop.trim() : "";
 	       });
-	       tooltip_permanent = 1;
+	       tooltip_permanent = showDirectionTooltips ? 1 : 0;
 	   }
 	   
 	   const activeVehicleIds = new Set();
@@ -2324,6 +2343,23 @@
 
 	       const routeIdForAlerts = bus.trip.routeId.split("-")[0]; //alerts are stored using simplified id
 	       const alerts = alertsByRoute[routeIdForAlerts] || [];
+
+	       const directionTooltipContent = `<i class="fas fa-arrow-right"></i> <b>${endPoint}</b> <br> ${filterStopTime}`;
+	       const updateDirectionTooltip = marker => {
+		   if (!showDirectionTooltips || !tooltip_permanent) {
+		       if (marker.getTooltip()) marker.unbindTooltip();
+		       return;
+		   }
+		   if (marker.getTooltip()) {
+		       marker.setTooltipContent(directionTooltipContent);
+		       marker.openTooltip();
+		   } else {
+		       marker.bindTooltip(directionTooltipContent, {
+			   permanent: true,
+			   direction: "top"
+		       }).openTooltip();
+		   }
+	       };
 	       
 	       // Icon and color for bus marker 
 	       //const busColor = getBusDelayColor(delay);
@@ -2352,11 +2388,12 @@ ${alerts.length>0 ? '<a href="#" onclick="showAlertsInPanel(\''+routeIdForAlerts
                    busMarkers[vehicleId].setLatLng([latitude, longitude])
 					.setPopupContent(popupContent)
 					.setIcon(busIcon);
+		   updateDirectionTooltip(busMarkers[vehicleId]);
                } else {
                    // Add new marker to busMarkers array
                    busMarkers[vehicleId] = L.marker([latitude, longitude], { icon: busIcon}).addTo(map)
-		                            .bindTooltip(`<i class="fas fa-arrow-right"></i> <b>${endPoint}</b> <br> ${filterStopTime}`, { permanent: tooltip_permanent, direction: "top" })
 					    .bindPopup(popupContent);
+		   updateDirectionTooltip(busMarkers[vehicleId]);
 
 		   // Dbl-click on marker adds it as a favorite
 		   busMarkers[vehicleId].on("dblclick", function () {
@@ -2434,15 +2471,8 @@ ${alerts.length>0 ? '<a href="#" onclick="showAlertsInPanel(\''+routeIdForAlerts
 
      const JSON_DATA_FORMAT=1; //0:protobuf, 1:json
      
-     const COLOR_MODES = {
-	 DELAY: "delay",
-	 SPEED: "speed"
-     };
-     let currentColorMode = COLOR_MODES.DELAY; // default coloring mode is based on delay
-
 	const defaultCoords = isValidCenter(appState.center) ? appState.center : DEFAULT_MAP_CENTER;
 	const defaultZoom = getValidZoom(appState.zoom);
-	currentColorMode = appState.colorMode || COLOR_MODES.DELAY;
      var osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 	 maxZoom: 19,
 	 attribution: '© <a href="https://www.openstreetmap.org/">OpenStreetMap contributors</a>'
@@ -2508,7 +2538,7 @@ ${alerts.length>0 ? '<a href="#" onclick="showAlertsInPanel(\''+routeIdForAlerts
    applySavedUiState();
    saveState({
 	 baseMap: selectedBaseMapLabel,
-	 colorMode: currentColorMode,
+	 showDirectionTooltips: appState.showDirectionTooltips !== false,
 	 center: defaultCoords,
 	 zoom: defaultZoom,
 	 favoriteLines: appState.favoriteLines,

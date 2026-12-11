@@ -2460,6 +2460,54 @@ ${alerts.length>0 ? '<a href="#" onclick="showAlertsInPanel(\''+routeIdForAlerts
      let statsByRoute = {};
 
      const JSON_DATA_FORMAT=1; //0:protobuf, 1:json
+
+     function startUsageAnalytics() {
+	 if (!USAGE_ANALYTICS_ENABLED) return;
+
+	 let clientId;
+	 try {
+	     clientId = localStorage.getItem("shogtec-usage-client-id");
+	     if (!clientId) {
+		 clientId = crypto.randomUUID();
+		 localStorage.setItem("shogtec-usage-client-id", clientId);
+	     }
+	 } catch (error) {
+	     console.warn("Usage analytics unavailable:", error);
+	     return;
+	 }
+
+	 const userAgent = navigator.userAgent || "";
+	 const device = typeof navigator.userAgentData?.mobile === "boolean"
+	     ? (navigator.userAgentData.mobile ? "mobile" : "desktop")
+	     : (/android|iphone|ipad|ipod|mobile/i.test(userAgent) ? "mobile" : "desktop");
+	 const heartbeatUrl = new URL("/api/analytics/heartbeat", RT_VEHICLE_API_URL);
+
+	 async function sendHeartbeat() {
+	     if (document.visibilityState !== "visible") return;
+	     try {
+		 const response = await fetch(heartbeatUrl, {
+		     method: "POST",
+		     mode: "cors",
+		     credentials: "omit",
+		     cache: "no-store",
+		     headers: { "Content-Type": "text/plain;charset=UTF-8" },
+		     body: JSON.stringify({ clientId, device }),
+		     keepalive: true
+		 });
+		 if (!response.ok) {
+		     throw new Error(`HTTP ${response.status}`);
+		 }
+	     } catch (error) {
+		 console.warn("Usage analytics heartbeat failed:", error);
+	     }
+	 }
+
+	 sendHeartbeat();
+	 setInterval(sendHeartbeat, 60_000);
+	 document.addEventListener("visibilitychange", () => {
+	     if (document.visibilityState === "visible") sendHeartbeat();
+	 });
+     }
      
 	const defaultCoords = isValidCenter(appState.center) ? appState.center : DEFAULT_MAP_CENTER;
 	const defaultZoom = getValidZoom(appState.zoom);
@@ -2603,6 +2651,7 @@ ${alerts.length>0 ? '<a href="#" onclick="showAlertsInPanel(\''+routeIdForAlerts
 
      
      // Load realtime data (3 sources: updates, vehicles, alerts)
+     startUsageAnalytics();
      // Refresh delays every RT_UPDATE_REFRESH_RATE milliseconds
      fetchRealTimeUpdateData();
      setInterval(fetchRealTimeUpdateData, RT_UPDATE_REFRESH_RATE);

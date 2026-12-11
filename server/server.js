@@ -5,6 +5,9 @@ const express = require('express');
 const cors = require('cors');
 const GtfsRealtimeBindings = require('gtfs-realtime-bindings');
 const fetch = require('node-fetch');
+const crypto = require('node:crypto');
+const path = require('node:path');
+const { createUsageStatsStore } = require('./usage-stats.js');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const utils = require('./utils.js')
@@ -32,8 +35,13 @@ const CONFIG = {
       updates: 30_000
     },
     apiKey: process.env.BMC_PARTNER_KEY || process.env.API_KEY || '',
+    statsApiToken: process.env.STATS_API_TOKEN || '',
     verboseLogging: process.env.VERBOSE_LOGGING === 'true'
 };
+
+const usageStats = createUsageStatsStore(
+  path.join(__dirname, 'usage-stats.json')
+);
 
 // Cache data into memory
 let cachedData = {
@@ -361,6 +369,60 @@ app.get('/api/alerts', (req, res) => {
   });
 });
 
+app.post(
+  '/api/analytics/heartbeat',
+  express.text({ type: 'text/plain', limit: '1kb' }),
+  async (req, res) => {
+    if (!CONFIG.statsApiToken) {
+      return res.sendStatus(404);
+    }
+
+    let heartbeat;
+    try {
+      heartbeat = JSON.parse(req.body || '');
+    } catch {
+      return res.status(400).json({ error: 'Invalid heartbeat payload' });
+    }
+
+    try {
+      await usageStats.recordHeartbeat(heartbeat);
+      res.set('Cache-Control', 'no-store').sendStatus(204);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        return res.status(400).json({ error: error.message });
+      }
+      console.error('Error recording usage heartbeat:', error.message);
+      res.status(500).json({ error: 'Unable to record usage heartbeat' });
+    }
+  }
+);
+
+app.get('/stats', async (req, res) => {
+  if (!CONFIG.statsApiToken) {
+    return res.sendStatus(404);
+  }
+
+  const authorization = req.get('authorization') || '';
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  const suppliedToken = match?.[1] || '';
+  const expectedBuffer = Buffer.from(CONFIG.statsApiToken);
+  const suppliedBuffer = Buffer.from(suppliedToken);
+  const tokenMatches = suppliedBuffer.length === expectedBuffer.length
+    && crypto.timingSafeEqual(suppliedBuffer, expectedBuffer);
+
+  if (!tokenMatches) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json(await usageStats.getSummary());
+  } catch (error) {
+    console.error('Error reading usage stats:', error.message);
+    res.status(500).json({ error: 'Unable to read usage stats' });
+  }
+});
+
 
 // api endpoint to get delays for tripids (simplified format)
 app.get('/api/delays', (req, res) => {
@@ -404,7 +466,8 @@ app.get('/', (req, res) => {
 	alertsRaw: '/api/alerts/raw',	
 	//updates: '/api/updates',
 	delays: '/api/delays',
-	health: '/status'
+	health: '/status',
+	stats: '/stats (Bearer token required)'
     }
   });
 });
@@ -419,6 +482,14 @@ async function init() {
     if (!CONFIG.apiKey) {
       throw new Error('Missing BMC_PARTNER_KEY (or legacy API_KEY) in server/.env');
     }
+
+    await usageStats.initialize();
+    await usageStats.pruneExpired();
+    setInterval(() => {
+      usageStats.pruneExpired().catch(error => {
+        console.error('Error pruning usage stats:', error.message);
+      });
+    }, 24 * 60 * 60 * 1000);
 
     log('GTFS Cache Server starting...');
     log('Configuration:', {

@@ -1,6 +1,8 @@
 /server/node_modules/
 
 /server/.env
+/server/usage-stats.json
+/server/usage-stats.json.*.tmp
 /scripts/update_gtfs.config.json
 
 __pycache__/

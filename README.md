@@ -25,7 +25,7 @@ L'installation doit être faite depuis la version HTTPS du site. La PWA facilite
 
 ### Vie privée
 
-ShogTEC ne demande pas de compte et n'utilise pas la géolocalisation GPS du téléphone. Les favoris et préférences d'affichage sont conservés dans le stockage local du navigateur. Installer le site comme PWA ne lui donne pas, à lui seul, de nouvelles permissions natives.
+ShogTEC ne demande pas de compte et n'utilise pas la géolocalisation GPS du téléphone. Les favoris et préférences d'affichage sont conservés dans le stockage local du navigateur. Pour le test privé familial actuel, l'application conserve aussi un identifiant aléatoire pseudonyme dans le navigateur et envoie un signal d'activité chaque minute lorsque la page est visible. Le serveur stocke cet identifiant, une catégorie approximative d'appareil (mobile ou ordinateur) et des statistiques agrégées dans `server/usage-stats.json`, avec une rétention de 90 jours. Aucun nom, adresse IP ou agent utilisateur complet n'est enregistré par cette fonction. Cette collecte est réservée au déploiement privé de test ; avant tout accès public, il faut la désactiver ou mettre en place un consentement préalable conforme aux règles applicables aux traceurs.
 
 Cela limite les données personnelles nécessaires à l'utilisation, sans rendre les connexions anonymes : le serveur qui héberge le site, les services de données de transport et le fournisseur du fond de carte reçoivent des requêtes réseau et peuvent traiter des informations techniques comme l'adresse IP. Les tuiles cartographiques demandées révèlent également la zone de carte consultée. L'utilisation de la PWA nécessite donc toujours de faire confiance à ces services.
 
@@ -91,7 +91,7 @@ Les URL utilisées par le navigateur sont définies dans `config.js` :
 | `RT_UPDATE_API_URL` | Retards par course au format JSON |
 | `RT_ALERT_API_URL` | Flux d'alertes GTFS-Realtime au format Protobuf |
 
-Le serveur inclus dans `server/` est une façon de fournir ces endpoints à l'application. Pour l'exécuter, créez `server/.env` à partir de `server/.env.example`, renseignez `BMC_PARTNER_KEY`, puis lancez :
+Le serveur inclus dans `server/` est une façon de fournir ces endpoints à l'application. Pour l'exécuter, créez `server/.env` à partir de `server/.env.example`, renseignez `BMC_PARTNER_KEY` et un long `STATS_API_TOKEN` aléatoire, puis lancez :
 
 ```sh
 cd server
@@ -101,7 +101,7 @@ npm start
 
 Le serveur écoute sur le port `3000` par défaut. Pour en choisir un autre, définissez `PORT` dans l'environnement du processus (la valeur `PORT` placée dans `server/.env` n'est pas prise en compte au démarrage). La version Node.js documentée comme testée pour le serveur est `24.13.1`.
 
-Si le serveur est déployé à une autre adresse, adaptez les trois URL `RT_*` dans `config.js` pour qu'elles pointent vers ses endpoints publics. Le navigateur n'envoie jamais la clé Belgian Mobility. Le serveur expose également `/api/alerts` et `/status` ; ce dernier indique l'état du serveur, les intervalles de rafraîchissement et les heures des dernières mises à jour.
+Si le serveur est déployé à une autre adresse, adaptez les trois URL `RT_*` dans `config.js` pour qu'elles pointent vers ses endpoints publics. Le navigateur n'envoie jamais la clé Belgian Mobility. Le serveur expose également `/api/alerts` et `/status` ; ce dernier indique l'état du serveur, les intervalles de rafraîchissement et les heures des dernières mises à jour. Pour consulter les statistiques agrégées, appelez `/stats` avec l'en-tête `Authorization: Bearer <STATS_API_TOKEN>`. Sans jeton configuré, la route est désactivée. Le fichier statistique reste sur le serveur et n'est pas versionné.
 
 ## Lancer l'application localement
 
@@ -124,6 +124,8 @@ Les tests Python peuvent être lancés depuis la racine du dépôt :
 ```sh
 python3 -m unittest discover -s tests
 ```
+
+Les tests du serveur se lancent depuis `server/` avec `npm test`.
 
 ## Crédits
 

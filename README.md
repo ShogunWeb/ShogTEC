@@ -100,6 +100,8 @@ python3 -m unittest discover -s tests
 
 ## Crédits
 
+ShogTEC est un fork du projet [tecmap](https://github.com/rmaree/tecmap), créé par Raphaël Marée. Ce dépôt reprend et adapte son code. Le projet est distribué sous licence [Apache 2.0](./LICENSE).
+
 Les données de transport sont fournies par LETEC (TEC) via le [portail Open Data de Belgian Mobility](https://data.belgianmobility.io/), sous licence CC BY 4.0. Les fonds de carte et la bibliothèque [Leaflet](https://leafletjs.com/) sont crédités dans l'application.
 
 ShogTEC est un projet personnel, non officiel, et ne constitue pas un outil de LETEC.

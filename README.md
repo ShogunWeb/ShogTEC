@@ -2,6 +2,33 @@
 
 ShogTEC est une carte web légère qui affiche les bus TEC en circulation en Wallonie. Elle utilise des données de transport TEC/LETEC provenant du [portail Open Data de Belgian Mobility](https://data.belgianmobility.io/), sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+## Une application pensée pour le mobile
+
+ShogTEC est conçue en priorité pour les navetteurs et les personnes qui utilisent régulièrement une ou plusieurs lignes. Ajoutez vos lignes habituelles aux favoris pour retrouver rapidement leurs bus et leurs tracés sur la carte. L'interface s'adapte aux petits écrans et peut être installée comme une application web progressive (PWA), directement depuis le navigateur.
+
+Les captures ci-dessous montrent l'interface mobile :
+
+| Carte et ligne favorite | Informations sur un véhicule |
+|---|---|
+| <img src="shogtec.png" alt="Carte mobile avec la ligne T1 en favori et son tracé" width="220"> | <img src="shogtec-infobus.png" alt="Fiche mobile d'un véhicule de la ligne T1" width="220"> |
+| Horaires aux prochains arrêts | Légende et informations sur les données |
+| <img src="shogtec-horaire.png" alt="Horaires du tram T1 aux prochains arrêts" width="220"> | <img src="shogtec-aide.png" alt="Aide mobile montrant la légende des couleurs" width="220"> |
+
+### Installer ShogTEC sur l'écran d'accueil
+
+L'installation ajoute un raccourci ShogTEC à l'écran d'accueil et ouvre le site dans une fenêtre dédiée, sans les contrôles habituels du navigateur. Elle ne nécessite pas de passer par un magasin d'applications.
+
+- **Android (Chrome)** : ouvrez ShogTEC dans Chrome, touchez le menu ⋮, puis choisissez **Installer l'application** ou **Ajouter à l'écran d'accueil** et confirmez. Le libellé peut varier selon le navigateur et sa version.
+- **iPhone ou iPad (Safari)** : ouvrez ShogTEC dans Safari, touchez **Partager**, choisissez **Sur l'écran d'accueil**, puis touchez **Ajouter**. Si l'option n'apparaît pas immédiatement, faites défiler les actions proposées.
+
+L'installation doit être faite depuis la version HTTPS du site. La PWA facilite l'accès à ShogTEC, mais ne télécharge pas les données de transport pour une utilisation entièrement hors ligne : les données temps réel (positions, retards, alertes) et les fonds de carte nécessitent une connexion Internet.
+
+### Vie privée
+
+ShogTEC ne demande pas de compte et n'utilise pas la géolocalisation GPS du téléphone. Les favoris et préférences d'affichage sont conservés dans le stockage local du navigateur. Installer le site comme PWA ne lui donne pas, à lui seul, de nouvelles permissions natives.
+
+Cela limite les données personnelles nécessaires à l'utilisation, sans rendre les connexions anonymes : le serveur qui héberge le site, les services de données de transport et le fournisseur du fond de carte reçoivent des requêtes réseau et peuvent traiter des informations techniques comme l'adresse IP. Les tuiles cartographiques demandées révèlent également la zone de carte consultée. L'utilisation de la PWA nécessite donc toujours de faire confiance à ces services.
+
 ## Fonctionnalités
 
 - Affichage des positions des bus sur une carte, avec leur ligne, leur destination, leur prochain arrêt et, lorsque disponible, leur vitesse.

@@ -1313,10 +1313,9 @@
 	 content.innerHTML = `<h4>Mode Retard/Avance</h4>
 	 <ul style="list-style:none; padding-left:0;">
 	     <li><span style="color:grey">■</span> Pas encore démarré</li>
-	     <li><span style="color:blue;">■</span> En avance</li>
-	     <li><span style="color:green;">■</span> À l'heure</li>
-	     <li><span style="color:orange;">■</span> Retard entre 1 et 5 min</li>
-	     <li><span style="color:red;">■</span> Retard > 5 min</li>
+	     <li><span style="color:red;">■</span> En avance de plus de 1 min</li>
+	     <li><span style="color:green;">■</span> À l'heure (de 1 min d'avance à 3 min de retard)</li>
+	     <li><span style="color:orange;">■</span> En retard de plus de 3 min</li>
 	 </ul>
 	 <h4>Favoris</h4>
 	 <p>Ajoutez une ligne dans le champ en haut de la carte avec son numéro, par exemple "<b>58</b>". Les favoris peuvent ensuite être activés ou désactivés depuis les boutons affichés sous le champ.</p>
@@ -1602,18 +1601,10 @@
 
    // Outputs a color for vehicle based on delay
      function getBusDelayColor(delay,stopSequence) {
-	 if (stopSequence > 1) {
-	     if (delay > 0 && delay < 5) return "orange"; 
-	     else if (delay >= 5) return "red";
-	     else if (delay < 0) return "darkblue";
-	     else return "green";
-	 }
-	 else if (stopSequence <= 1) {
-	     if (delay > 0 && delay < 5) return "orange"; 
-	     else if (delay >= 5) return "red";
-	     else return "grey";
-	 }
-	 
+	 if (stopSequence <= 1) return "grey";
+	 if (delay < -1) return "red";
+	 if (delay > 3) return "orange";
+	 return "green";
      }
 
    // Convert UNIX timestamp UNIX into human-readable time

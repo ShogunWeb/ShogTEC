@@ -1,3 +1,3 @@
 (function (globalScope) {
-  globalScope.TECMAP_VERSION = "3 décembre 2026 - 22:17";
+  globalScope.TECMAP_VERSION = "11 décembre 2026 - 22:43";
 })(typeof self !== "undefined" ? self : window);

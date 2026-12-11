@@ -1,55 +1,70 @@
-## Introduction to ShogTEC
-"Transports en Commun" map is a lightweight map to locate bus in real-time using open data. On the map below, bus coordinates are refreshed every 30 seconds and are colored according to delay (by comparing real-time data to static theoretical timetables which can be displayed by clicking on one bus: red > 5 minutes, 0 < orange < 5 minutes, green on time). You can get timelines and other details when you click on a bus marker on the map.
-![ShogTEC](tecmap-liege.jpg?raw=true "ShogTEC in Liège, Belgium")
+# ShogTEC — Carte des bus TEC en temps réel
 
-A simple filter (by bus line numbers) allows to only display the buses of interest (e.g. "21 58" will display buses following lines 21 and 58; "2?guill 58?guill" will display buses of line 2 that will pass through a stop which name includes "guill" as well as expected time schedule, and buses nr 58 that will pass through a stop name including "guill" which allow to organize your commute based on real-time data).
-![ShogTEC](tecmap-filters.jpg?raw=true "Filter in ShogTEC")
+ShogTEC est une carte web légère qui affiche les bus TEC en circulation en Wallonie. Elle utilise des données de transport TEC/LETEC provenant du [portail Open Data de Belgian Mobility](https://data.belgianmobility.io/), sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Alerts (disruptions) can be displayed for each line numbers to know about cancelled trips and stops.
-![ShogTEC](tecmap-alerts.jpg?raw=true "Alerts in ShogTEC")
+## Fonctionnalités
 
-The typical use cases include individuals wanting to know if their buses are on time to plan their trips, e.g. someone at home who doesn't want to wait 10 minutes outside in the cold, or someone who has the possibility of taking several different buses and wants to know which one will arrive first, or someone at their desk who wants to optimize their life and work until the last minute before their bus comes, or someone having a good time with a loved one but not wanting to miss the very last bus ;) or wanting to wait in a shady place rather than at the bus stop in direct sunlight. Another use case is someone who wants to discover new places they can reach with public transport without knowing the existing routes a priori. Please note no automatic planning is provided, you must use your mental calculation skills to construct your route, which in principle consumes less energy than running a routing algorithm on GAFAM servers. ;)
+- Affichage des positions des bus sur une carte, avec leur ligne, leur destination, leur prochain arrêt et, lorsque disponible, leur vitesse.
+- Au clic sur un bus, consultation de son horaire théorique aux prochains arrêts et de son retard ou de son avance en temps réel. Les alertes concernant sa ligne sont également accessibles depuis la fiche du bus.
+- Ajout de lignes aux favoris, activation ou désactivation de leur affichage, et suppression des favoris. Jusqu'à 20 lignes peuvent être mémorisées. Un double-clic sur un bus ajoute sa ligne aux favoris. Les tracés des lignes favorites sont affichés lorsque les données nécessaires sont disponibles.
+- Option d'affichage des directions pour les lignes favorites actives.
+- Choix du fond de carte et affichage d'une aide contenant la légende des couleurs.
 
-## Tech stack
-ShogTEC has been developed using HTML, CSS and JavaScript without a web framework. Static routes, stops and schedules are generated locally from TEC GTFS data; vehicle positions, trip updates and service alerts come from Belgian Mobility's GTFS-Realtime API in protobuf format.
+Il n'y a pas de planificateur d'itinéraires ni de champ de recherche par nom d'arrêt. Le champ en haut de la carte sert à ajouter un favori de ligne, par exemple `58`.
 
+### Couleurs des bus
 
-## TEC data from Belgian Mobility
+Le code couleur utilise le délai GTFS-Realtime, arrondi à la minute :
 
-The [Belgian Mobility data portal](https://data.belgianmobility.io) provides TEC/LETEC static GTFS and real-time feeds. The developer portal issues primary/secondary subscription keys; requests use the `bmc-partner-key` header.
+| Couleur | Signification |
+|---|---|
+| Gris | Course pas encore démarrée (`stopSequence` inférieur ou égal à 1) |
+| Rouge | Plus d'une minute d'avance (délai inférieur à −1 min) |
+| Vert | Entre −1 et +3 min inclus |
+| Orange | Plus de 3 min de retard (délai supérieur à +3 min) |
 
-Create a subscription key in the [developer portal](https://api-management-opendata-production.developer.azure-api.net/). Keep it on the server; never put it in `config.js` or browser code. Copy `server/.env.example` to `server/.env`, then set `BMC_PARTNER_KEY` to your primary or secondary key.
+Les horaires statiques servent à afficher les heures théoriques aux arrêts ; ils ne sont pas utilisés pour recalculer le retard affiché sur le marqueur.
 
-### Static routes, stops and schedules
+## Provenance et fonctionnement des données
 
-The TEC GTFS zip is updated daily. From the repository root, run:
+Les données d'arrêts, de lignes, d'horaires, de positions, de retards et d'alertes proviennent du portail Open Data de Belgian Mobility pour TEC/LETEC.
+
+- Les données GTFS statiques sont téléchargées puis transformées en fichiers JavaScript locaux utilisés par la carte.
+- Les données temps réel sont récupérées par les URL configurées dans `config.js`. La configuration du navigateur attend les positions au format JSON, les retards au format JSON et les alertes brutes au format Protobuf.
+- Le dépôt inclut un serveur proxy/cache facultatif dans `server/`. Il récupère les flux de Belgian Mobility avec une clé d'abonnement conservée côté serveur ; la clé ne doit jamais être placée dans le code ou la configuration du navigateur.
+
+Avec la configuration actuelle, l'application interroge les positions toutes les 10 secondes et les retards toutes les 30 secondes. Les alertes sont chargées à l'ouverture de la page et ne sont pas réinterrogées automatiquement pendant cette session. Le proxy fourni actualise les positions toutes les 10 secondes par défaut et les retards et alertes toutes les 30 secondes.
+
+## Préparer les données GTFS statiques
+
+Un nouveau clone peut ne pas contenir les fichiers générés du dossier `data/`. Pour les produire, il faut Python 3, une connexion réseau et une clé Belgian Mobility (`BMC_PARTNER_KEY`).
+
+Depuis la racine du dépôt :
 
 ```sh
 python3 -m pip install -r requirements.txt
 python3 scripts/update_gtfs.py
 ```
 
-By default, the update script reads `BMC_PARTNER_KEY` from `server/.env`. To keep the key outside the repository without passing a path each time, copy `scripts/update_gtfs.config.example.json` to `scripts/update_gtfs.config.json` and set its `env_file` path. The local config file is ignored by Git. You can also specify a one-time override:
+Le script lit la clé depuis la variable d'environnement `BMC_PARTNER_KEY` ou, par défaut, depuis `server/.env`. Pour utiliser un fichier d'environnement privé situé ailleurs :
 
 ```sh
-python3 scripts/update_gtfs.py --env-file /path/to/private/.env
+python3 scripts/update_gtfs.py --env-file /chemin/prive/.env
 ```
 
-The script downloads `/api/gtfs/feed/tec/static`, validates and extracts the GTFS files, downloads the GTFS-Realtime protobuf schema, then runs the existing converters to refresh stops, routes, schedules and line geometries under `data/`. The large generated `data/` directory is local and is not committed to Git. Run this periodically from a machine with Python, network access and the API key, then deploy the updated assets from `data/` to the website.
+Il est aussi possible de définir le chemin dans `scripts/update_gtfs.config.json`, à partir de `scripts/update_gtfs.config.example.json`. Ce fichier de configuration local est ignoré par Git. Le script télécharge le flux GTFS TEC, valide et extrait les fichiers nécessaires, puis génère les arrêts, lignes, horaires régionaux et tracés de lignes dans `data/`.
 
-### Real-time positions, delays and alerts
+## Flux temps réel et serveur proxy
 
-The cache server fetches the TEC GTFS-Realtime feeds with the subscription key and exposes the JSON/Protobuf endpoints already used by the map:
+Les URL utilisées par le navigateur sont définies dans `config.js` :
 
-| API feed | Upstream endpoint | Refresh |
-|---|---|---:|
-| Vehicle positions | `/api/gtfs/feed/tec/rt/vehicle-position?format=protobuf` | 30 seconds |
-| Trip updates and delays | `/api/gtfs/feed/tec/rt/trip-update?format=protobuf` | 30 seconds |
-| Service alerts | `/api/gtfs/feed/tec/rt/alert?format=protobuf` | 30 seconds |
+| Constante | Données attendues |
+|---|---|
+| `RT_VEHICLE_API_URL` | Positions des véhicules au format JSON |
+| `RT_UPDATE_API_URL` | Retards par course au format JSON |
+| `RT_ALERT_API_URL` | Flux d'alertes GTFS-Realtime au format Protobuf |
 
-The cache server sends the key in the `bmc-partner-key` header. The Standard tier allows 12,000 requests/day; polling these three feeds every 30 seconds uses about 8,640 requests/day.
-
-Run the cache server from its directory so it loads `server/.env`:
+Le serveur inclus dans `server/` est une façon de fournir ces endpoints à l'application. Pour l'exécuter, créez `server/.env` à partir de `server/.env.example`, renseignez `BMC_PARTNER_KEY`, puis lancez :
 
 ```sh
 cd server
@@ -57,24 +72,34 @@ npm install
 npm start
 ```
 
-The browser continues to call the cache server URLs configured in `config.js`; it never receives the Belgian Mobility key. Set `RT_VEHICLE_API_URL`, `RT_ALERT_API_URL`, and `RT_UPDATE_API_URL` there only if your cache server uses different public URLs.
+Le serveur écoute sur le port `3000` par défaut. Pour en choisir un autre, définissez `PORT` dans l'environnement du processus (la valeur `PORT` placée dans `server/.env` n'est pas prise en compte au démarrage). La version Node.js documentée comme testée pour le serveur est `24.13.1`.
 
-## Run locally
+Si le serveur est déployé à une autre adresse, adaptez les trois URL `RT_*` dans `config.js` pour qu'elles pointent vers ses endpoints publics. Le navigateur n'envoie jamais la clé Belgian Mobility. Le serveur expose également `/api/alerts` et `/status` ; ce dernier indique l'état du serveur, les intervalles de rafraîchissement et les heures des dernières mises à jour.
 
-Refresh static data with `python3 scripts/update_gtfs.py`, then serve the repository root over HTTP and open `tecmap.html`. The app uses the locally generated `data/` assets and the real-time cache server. The version line also shows an approximate estimate of this site's local browser storage, including its cache and other site data; if the browser reports zero, the app estimates its service-worker cache from available response lengths. Browsers or privacy modes that withhold the required storage APIs may show that the cache size is unavailable.
+## Lancer l'application localement
 
-Edit `TILE_API_KEY` in `config.js` if you want to use Thunderforest transport tiles. Otherwise, the default OpenStreetMap tile layer is used.
+Après avoir généré les fichiers GTFS et configuré des URL temps réel accessibles, servez la racine du dépôt en HTTP :
 
-## Future plans, contact
-I am aware of the limitations of such a client-side approach. 
-Having a database to store routes and stops and an API called from the web client would be more elegant but for the moment I wanted to keep it very simple so that anyone can deploy it easily.
-Please feel free to submit Issues or contact me.
+```sh
+python3 -m http.server 8000
+```
 
-## Acknowledgments
-The map uses the open access [http://openstreetmap.org/](http://openstreetmap.org/) data and the open-source [https://leafletjs.com/](https://leafletjs.com/) Javascript library.
-Transit data source: LETEC (TEC) via the [Belgian Mobility Open Data Portal](https://data.belgianmobility.io/), CC BY 4.0. Include the data update date in deployments when available.
+Ouvrez ensuite [http://localhost:8000/tecmap.html](http://localhost:8000/tecmap.html). Aucun outil de compilation frontend n'est nécessaire.
 
+Le fond de carte sélectionné par défaut dépend de `TILE_API_KEY` dans `config.js` : Thunderforest Transport si une clé est renseignée, ÖPNVkarte sinon. D'autres fonds sont proposés dans l'application, notamment OpenStreetMap, OpenStreetMap HOT et CyclOSM. Les conditions et attributions des fournisseurs de fonds de carte s'appliquent.
 
+L'application utilise un service worker pour mettre en cache l'interface et certaines ressources de même origine. Les flux temps réel et les fonds de carte externes nécessitent une connexion réseau. L'interface affiche la version et une estimation approximative du stockage local ; le bouton « Vider le cache » supprime le cache hors ligne de ShogTEC, pas le cache général du navigateur ni les préférences enregistrées.
 
+## Tests
 
+Les tests Python peuvent être lancés depuis la racine du dépôt :
 
+```sh
+python3 -m unittest discover -s tests
+```
+
+## Crédits
+
+Les données de transport sont fournies par LETEC (TEC) via le [portail Open Data de Belgian Mobility](https://data.belgianmobility.io/), sous licence CC BY 4.0. Les fonds de carte et la bibliothèque [Leaflet](https://leafletjs.com/) sont crédités dans l'application.
+
+ShogTEC est un projet personnel, non officiel, et ne constitue pas un outil de LETEC.

@@ -5,7 +5,6 @@ const express = require('express');
 const cors = require('cors');
 const GtfsRealtimeBindings = require('gtfs-realtime-bindings');
 const fetch = require('node-fetch');
-const crypto = require('node:crypto');
 const path = require('node:path');
 const { createUsageStatsStore } = require('./usage-stats.js');
 const app = express();
@@ -35,7 +34,6 @@ const CONFIG = {
       updates: 30_000
     },
     apiKey: process.env.BMC_PARTNER_KEY || process.env.API_KEY || '',
-    statsApiToken: process.env.STATS_API_TOKEN || '',
     verboseLogging: process.env.VERBOSE_LOGGING === 'true'
 };
 
@@ -373,10 +371,6 @@ app.post(
   '/api/analytics/heartbeat',
   express.text({ type: 'text/plain', limit: '1kb' }),
   async (req, res) => {
-    if (!CONFIG.statsApiToken) {
-      return res.sendStatus(404);
-    }
-
     let heartbeat;
     try {
       heartbeat = JSON.parse(req.body || '');
@@ -398,22 +392,6 @@ app.post(
 );
 
 app.get('/stats', async (req, res) => {
-  if (!CONFIG.statsApiToken) {
-    return res.sendStatus(404);
-  }
-
-  const authorization = req.get('authorization') || '';
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
-  const suppliedToken = match?.[1] || '';
-  const expectedBuffer = Buffer.from(CONFIG.statsApiToken);
-  const suppliedBuffer = Buffer.from(suppliedToken);
-  const tokenMatches = suppliedBuffer.length === expectedBuffer.length
-    && crypto.timingSafeEqual(suppliedBuffer, expectedBuffer);
-
-  if (!tokenMatches) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
   try {
     res.set('Cache-Control', 'no-store');
     res.json(await usageStats.getSummary());
@@ -467,7 +445,7 @@ app.get('/', (req, res) => {
 	//updates: '/api/updates',
 	delays: '/api/delays',
 	health: '/status',
-	stats: '/stats (Bearer token required)'
+	stats: '/stats (private test only)'
     }
   });
 });

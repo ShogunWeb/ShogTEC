@@ -91,7 +91,7 @@ Les URL utilisées par le navigateur sont définies dans `config.js` :
 | `RT_UPDATE_API_URL` | Retards par course au format JSON |
 | `RT_ALERT_API_URL` | Flux d'alertes GTFS-Realtime au format Protobuf |
 
-Le serveur inclus dans `server/` est une façon de fournir ces endpoints à l'application. Pour l'exécuter, créez `server/.env` à partir de `server/.env.example`, renseignez `BMC_PARTNER_KEY` et un long `STATS_API_TOKEN` aléatoire, puis lancez :
+Le serveur inclus dans `server/` est une façon de fournir ces endpoints à l'application. Pour l'exécuter, créez `server/.env` à partir de `server/.env.example`, renseignez `BMC_PARTNER_KEY`, puis lancez :
 
 ```sh
 cd server
@@ -101,7 +101,7 @@ npm start
 
 Le serveur écoute sur le port `3000` par défaut. Pour en choisir un autre, définissez `PORT` dans l'environnement du processus (la valeur `PORT` placée dans `server/.env` n'est pas prise en compte au démarrage). La version Node.js documentée comme testée pour le serveur est `24.13.1`.
 
-Si le serveur est déployé à une autre adresse, adaptez les trois URL `RT_*` dans `config.js` pour qu'elles pointent vers ses endpoints publics. Le navigateur n'envoie jamais la clé Belgian Mobility. Le serveur expose également `/api/alerts` et `/status` ; ce dernier indique l'état du serveur, les intervalles de rafraîchissement et les heures des dernières mises à jour. Pour consulter les statistiques agrégées, appelez `/stats` avec l'en-tête `Authorization: Bearer <STATS_API_TOKEN>`. Sans jeton configuré, la route est désactivée. Le fichier statistique reste sur le serveur et n'est pas versionné.
+Si le serveur est déployé à une autre adresse, adaptez les trois URL `RT_*` dans `config.js` pour qu'elles pointent vers ses endpoints publics. Le navigateur n'envoie jamais la clé Belgian Mobility. Le serveur expose également `/api/alerts` et `/status` ; ce dernier indique l'état du serveur, les intervalles de rafraîchissement et les heures des dernières mises à jour. `/stats` renvoie les statistiques agrégées sans authentification, pour le test privé uniquement : ne l'exposez pas publiquement. Le fichier statistique reste sur le serveur et n'est pas versionné.
 
 ## Lancer l'application localement
 

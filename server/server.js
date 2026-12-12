@@ -40,6 +40,14 @@ const CONFIG = {
 const usageStats = createUsageStatsStore(
   path.join(__dirname, 'usage-stats.json')
 );
+const heartbeatDiagnostics = {
+  lastReceivedAt: null,
+  lastAcceptedAt: null,
+  lastRejectedAt: null,
+  lastRejectionReason: null,
+  lastStorageErrorAt: null,
+  lastStorageErrorCode: null
+};
 
 // Cache data into memory
 let cachedData = {
@@ -371,20 +379,30 @@ app.post(
   '/api/analytics/heartbeat',
   express.text({ type: 'text/plain', limit: '1kb' }),
   async (req, res) => {
+    const receivedAt = new Date().toISOString();
+    heartbeatDiagnostics.lastReceivedAt = receivedAt;
+
     let heartbeat;
     try {
       heartbeat = JSON.parse(req.body || '');
     } catch {
+      heartbeatDiagnostics.lastRejectedAt = receivedAt;
+      heartbeatDiagnostics.lastRejectionReason = 'INVALID_JSON';
       return res.status(400).json({ error: 'Invalid heartbeat payload' });
     }
 
     try {
       await usageStats.recordHeartbeat(heartbeat);
+      heartbeatDiagnostics.lastAcceptedAt = receivedAt;
       res.set('Cache-Control', 'no-store').sendStatus(204);
     } catch (error) {
       if (error instanceof TypeError) {
+        heartbeatDiagnostics.lastRejectedAt = receivedAt;
+        heartbeatDiagnostics.lastRejectionReason = 'INVALID_HEARTBEAT';
         return res.status(400).json({ error: error.message });
       }
+      heartbeatDiagnostics.lastStorageErrorAt = receivedAt;
+      heartbeatDiagnostics.lastStorageErrorCode = error.code || 'WRITE_FAILED';
       console.error('Error recording usage heartbeat:', error.message);
       res.status(500).json({ error: 'Unable to record usage heartbeat' });
     }
@@ -394,7 +412,9 @@ app.post(
 app.get('/stats', async (req, res) => {
   try {
     res.set('Cache-Control', 'no-store');
-    res.json(await usageStats.getSummary());
+    const summary = await usageStats.getSummary();
+    summary.heartbeat = { ...heartbeatDiagnostics };
+    res.json(summary);
   } catch (error) {
     console.error('Error reading usage stats:', error.message);
     res.status(500).json({ error: 'Unable to read usage stats' });
@@ -461,7 +481,12 @@ async function init() {
       throw new Error('Missing BMC_PARTNER_KEY (or legacy API_KEY) in server/.env');
     }
 
-    await usageStats.initialize();
+    const statsStorage = await usageStats.initialize();
+    if (!statsStorage.writable) {
+      console.error(
+        `Usage stats storage is not writable (${statsStorage.lastErrorCode}).`
+      );
+    }
     await usageStats.pruneExpired();
     setInterval(() => {
       usageStats.pruneExpired().catch(error => {

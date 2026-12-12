@@ -2462,7 +2462,8 @@ ${alerts.length>0 ? '<a href="#" onclick="showAlertsInPanel(\''+routeIdForAlerts
      const JSON_DATA_FORMAT=1; //0:protobuf, 1:json
 
      function startUsageAnalytics() {
-	 if (!USAGE_ANALYTICS_ENABLED) return;
+	 if (typeof USAGE_ANALYTICS_ENABLED !== "undefined"
+	     && USAGE_ANALYTICS_ENABLED === false) return;
 
 	 let clientId;
 	 try {

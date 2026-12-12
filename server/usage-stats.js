@@ -77,12 +77,33 @@ function createUsageStatsStore(filePath) {
   const resolvedFilePath = path.resolve(filePath);
   let state = null;
   let writeQueue = Promise.resolve();
+  const storageHealth = {
+    writable: false,
+    lastWriteAttemptAt: null,
+    lastSuccessfulWriteAt: null,
+    lastErrorAt: null,
+    lastErrorCode: null
+  };
 
   async function persist() {
     const temporaryPath = `${resolvedFilePath}.${process.pid}.tmp`;
-    await fs.mkdir(path.dirname(resolvedFilePath), { recursive: true });
-    await fs.writeFile(temporaryPath, JSON.stringify(state), { mode: 0o600 });
-    await fs.rename(temporaryPath, resolvedFilePath);
+    storageHealth.lastWriteAttemptAt = new Date().toISOString();
+    try {
+      await fs.mkdir(path.dirname(resolvedFilePath), { recursive: true });
+      await fs.writeFile(temporaryPath, JSON.stringify(state), { mode: 0o600 });
+      await fs.rename(temporaryPath, resolvedFilePath);
+      storageHealth.writable = true;
+      storageHealth.lastSuccessfulWriteAt = new Date().toISOString();
+    } catch (error) {
+      storageHealth.writable = false;
+      storageHealth.lastErrorAt = new Date().toISOString();
+      storageHealth.lastErrorCode = error.code || 'UNKNOWN';
+      throw error;
+    }
+  }
+
+  function getStorageHealth() {
+    return { ...storageHealth };
   }
 
   function enqueue(operation) {
@@ -93,7 +114,6 @@ function createUsageStatsStore(filePath) {
 
   async function initialize(now = Date.now()) {
     return enqueue(async () => {
-      let fileMissing = false;
       try {
         const contents = await fs.readFile(resolvedFilePath, 'utf8');
         state = validateState(JSON.parse(contents));
@@ -102,12 +122,15 @@ function createUsageStatsStore(filePath) {
           throw error;
         }
         state = createEmptyState();
-        fileMissing = true;
       }
 
-      if (fileMissing || pruneState(state, now)) {
+      pruneState(state, now);
+      try {
         await persist();
+      } catch {
+        return getStorageHealth();
       }
+      return getStorageHealth();
     });
   }
 
@@ -165,7 +188,11 @@ function createUsageStatsStore(filePath) {
       }
 
       if (pruneState(state, now)) {
-        await persist();
+        try {
+          await persist();
+        } catch {
+          // The storage health is included in the response for diagnosis.
+        }
       }
 
       const daily = Object.entries(state.daily)
@@ -186,6 +213,7 @@ function createUsageStatsStore(filePath) {
       return {
         generatedAt: new Date(now).toISOString(),
         retentionDays: RETENTION_DAYS,
+        storage: getStorageHealth(),
         activeClients: {
           last15Minutes: countClientsSince(state.clients, now - 15 * 60 * 1000),
           last24Hours: countClientsSince(state.clients, now - DAY_MS),
